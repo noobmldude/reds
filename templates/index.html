@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Reddit Communities Scraper</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #ff6b6b 0%, #ee5a24 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            font-weight: 300;
+        }
+
+        .header p {
+            font-size: 1.1em;
+            opacity: 0.9;
+        }
+
+        .controls {
+            padding: 30px;
+            background: #f8f9fa;
+            border-bottom: 1px solid #e9ecef;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 15px;
+            flex-wrap: wrap;
+        }
+
+        .page-input {
+            padding: 12px 20px;
+            border: 2px solid #ddd;
+            border-radius: 25px;
+            font-size: 16px;
+            width: 100px;
+            text-align: center;
+            transition: all 0.3s ease;
+        }
+
+        .page-input:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        .btn {
+            padding: 12px 30px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 25px;
+            font-size: 16px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-weight: 500;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(102, 126, 234, 0.3);
+        }
+
+        .btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 50px;
+            font-size: 18px;
+            color: #666;
+        }
+
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 20px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .communities-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
+            gap: 25px;
+            padding: 30px;
+        }
+
+        .community-card {
+            background: white;
+            border-radius: 15px;
+            padding: 25px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.08);
+            transition: all 0.3s ease;
+            border: 1px solid #e9ecef;
+        }
+
+        .community-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 15px 30px rgba(0,0,0,0.15);
+        }
+
+        .community-name {
+            font-size: 1.4em;
+            font-weight: 600;
+            color: #2c3e50;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+        }
+
+        .community-name::before {
+            content: "r/";
+            color: #ff6b6b;
+            font-weight: 700;
+        }
+
+        .community-members {
+            background: linear-gradient(135deg, #74b9ff 0%, #0984e3 100%);
+            color: white;
+            padding: 8px 15px;
+            border-radius: 20px;
+            font-size: 0.9em;
+            font-weight: 500;
+            display: inline-block;
+            margin-bottom: 15px;
+        }
+
+        .community-description {
+            color: #666;
+            line-height: 1.6;
+            font-size: 0.95em;
+        }
+
+        .no-results {
+            text-align: center;
+            padding: 50px;
+            color: #666;
+            font-size: 18px;
+        }
+
+        .error {
+            background: #ff6b6b;
+            color: white;
+            padding: 15px;
+            margin: 20px;
+            border-radius: 10px;
+            text-align: center;
+        }
+
+        .stats {
+            background: #f8f9fa;
+            padding: 20px;
+            text-align: center;
+            border-top: 1px solid #e9ecef;
+            color: #666;
+        }
+
+        @media (max-width: 768px) {
+            .communities-grid {
+                grid-template-columns: 1fr;
+                padding: 20px;
+            }
+            
+            .controls {
+                flex-direction: column;
+                gap: 10px;
+            }
+            
+            .header h1 {
+                font-size: 2em;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>Reddit Communities Scraper</h1>
+            <p>Discover the best subreddit communities from Reddit</p>
+        </div>
+
+        <div class="controls">
+            <label for="pageInput">Page:</label>
+            <input type="number" id="pageInput" class="page-input" value="1" min="1" max="100">
+            <button id="scrapeBtn" class="btn">Scrape Communities</button>
+        </div>
+
+        <div id="loading" class="loading" style="display: none;">
+            <div class="spinner"></div>
+            <p>Scraping Reddit communities...</p>
+        </div>
+
+        <div id="error" class="error" style="display: none;"></div>
+
+        <div id="results">
+            <div class="communities-grid" id="communitiesGrid"></div>
+            <div id="stats" class="stats" style="display: none;"></div>
+        </div>
+    </div>
+
+    <script>
+        class RedditScraper {
+            constructor() {
+                this.scrapeBtn = document.getElementById('scrapeBtn');
+                this.pageInput = document.getElementById('pageInput');
+                this.loading = document.getElementById('loading');
+                this.error = document.getElementById('error');
+                this.communitiesGrid = document.getElementById('communitiesGrid');
+                this.stats = document.getElementById('stats');
+                
+                this.initEventListeners();
+            }
+
+            initEventListeners() {
+                this.scrapeBtn.addEventListener('click', () => this.scrapeCommunities());
+                this.pageInput.addEventListener('keypress', (e) => {
+                    if (e.key === 'Enter') {
+                        this.scrapeCommunities();
+                    }
+                });
+            }
+
+            async scrapeCommunities() {
+                const page = parseInt(this.pageInput.value) || 1;
+                
+                this.showLoading();
+                this.hideError();
+                
+                try {
+                    const response = await fetch(`/api/communities/${page}`);
+                    
+                    if (!response.ok) {
+                        throw new Error(`HTTP error! status: ${response.status}`);
+                    }
+                    
+                    const data = await response.json();
+                    this.displayCommunities(data.communities, data.page);
+                    
+                } catch (error) {
+                    console.error('Error scraping communities:', error);
+                    this.showError(`Failed to scrape communities: ${error.message}`);
+                } finally {
+                    this.hideLoading();
+                }
+            }
+
+            displayCommunities(communities, page) {
+                this.communitiesGrid.innerHTML = '';
+                
+                if (!communities || communities.length === 0) {
+                    this.communitiesGrid.innerHTML = `
+                        <div class="no-results">
+                            <h3>No communities found on page ${page}</h3>
+                            <p>Try a different page number or check if the page exists.</p>
+                        </div>
+                    `;
+                    this.stats.style.display = 'none';
+                    return;
+                }
+
+                communities.forEach(community => {
+                    const card = this.createCommunityCard(community);
+                    this.communitiesGrid.appendChild(card);
+                });
+
+                this.showStats(communities.length, page);
+            }
+
+            createCommunityCard(community) {
+                const card = document.createElement('div');
+                card.className = 'community-card';
+                
+                const name = community.name || 'Unknown';
+                const members = community.members || 'N/A';
+                const description = community.description || 'No description available';
+                
+                card.innerHTML = `
+                    <div class="community-name">${this.escapeHtml(name)}</div>
+                    <div class="community-members">${this.escapeHtml(members)} members</div>
+                    <div class="community-description">${this.escapeHtml(description)}</div>
+                `;
+                
+                return card;
+            }
+
+            showStats(count, page) {
+                this.stats.innerHTML = `
+                    <strong>${count}</strong> communities found on page <strong>${page}</strong>
+                `;
+                this.stats.style.display = 'block';
+            }
+
+            showLoading() {
+                this.loading.style.display = 'block';
+                this.scrapeBtn.disabled = true;
+                this.communitiesGrid.innerHTML = '';
+                this.stats.style.display = 'none';
+            }
+
+            hideLoading() {
+                this.loading.style.display = 'none';
+                this.scrapeBtn.disabled = false;
+            }
+
+            showError(message) {
+                this.error.textContent = message;
+                this.error.style.display = 'block';
+            }
+
+            hideError() {
+                this.error.style.display = 'none';
+            }
+
+            escapeHtml(text) {
+                const div = document.createElement('div');
+                div.textContent = text;
+                return div.innerHTML;
+            }
+        }
+
+        // Initialize the scraper when the page loads
+        document.addEventListener('DOMContentLoaded', () => {
+            new RedditScraper();
+        });
+    </script>
+</body>
+</html>

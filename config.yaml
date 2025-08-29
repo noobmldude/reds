@@ -1,0 +1,18 @@
+# Configuration for Reddit Communities Filter
+
+# Ollama Configuration
+ollama:
+  url: "http://localhost:11434"
+  model: "gemma3:latest"
+  timeout: 30
+
+# Filter Configuration
+filter:
+  confidence_threshold: 0.7
+  batch_size: 10
+  output_suffix: "_filtered"
+
+# Logging Configuration
+logging:
+  level: "INFO"
+  format: "%(asctime)s - %(levelname)s - %(message)s"
